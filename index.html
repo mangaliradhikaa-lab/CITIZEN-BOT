@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Citizen Bot Ultimate AI</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:url("https://images.unsplash.com/photo-1504711434969-e33886168f5c");
+background-size:cover;
+transition:0.5s;
+}
+.dark{background:#121212 !important;color:white;}
+
+header{
+background:rgba(0,0,0,0.7);
+color:white;
+padding:15px;
+text-align:center;
+position:relative;
+}
+
+.profile-btn{position:absolute;left:15px;top:15px;background:white;color:black;padding:8px;border-radius:50%;cursor:pointer;}
+.mic{position:absolute;left:70px;top:20px;cursor:pointer;}
+
+.search-box input{width:60%;padding:10px;border-radius:20px;border:none;}
+
+.login{display:flex;justify-content:center;align-items:center;height:100vh;background:#1e3c72;color:white;}
+.box{background:black;padding:20px;border-radius:10px;text-align:center;}
+
+.menu{display:flex;flex-wrap:wrap;justify-content:center;margin:15px;}
+.menu div{background:white;padding:10px;margin:8px;border-radius:10px;cursor:pointer;}
+.menu div:hover{transform:scale(1.1);background:black;color:white;}
+
+.content{display:none;background:white;margin:15px;padding:15px;border-radius:10px;}
+.dark .content{background:#222;}
+
+.news-item{background:#f2f2f2;margin:10px;padding:10px;border-radius:10px;}
+.dark .news-item{background:#333;}
+
+.news-item img{width:100%;height:200px;object-fit:cover;border-radius:10px;}
+
+button{margin:5px;padding:8px;border:none;border-radius:8px;background:#333;color:white;cursor:pointer;}
+</style>
+
+<script>
+
+let users=JSON.parse(localStorage.getItem("users"))||[];
+let currentUser=null;
+let allNews=[];
+let favs=JSON.parse(localStorage.getItem("favs"))||[];
+
+/* LOGIN */
+function login(){
+let u=user.value;
+let p=pass.value;
+let valid=users.find(x=>x.u===u && x.p===p);
+if(valid){
+currentUser=valid;
+loginPage.style.display="none";
+main.style.display="block";
+}else alert("Invalid login");
+}
+
+/* REGISTER */
+function register(){
+let u=user.value;
+let p=pass.value;
+let e=email.value;
+
+if(u==""||p==""||e==""){alert("Enter all details");return;}
+if(p.length<6){alert("Password must be 6+ chars");return;}
+if(users.find(x=>x.u===u)){alert("User exists");return;}
+
+users.push({u:u,p:p,email:e});
+localStorage.setItem("users",JSON.stringify(users));
+alert("Registered");
+}
+
+function logout(){
+main.style.display="none";
+loginPage.style.display="flex";
+}
+
+/* MENU */
+function showContent(id){
+let s=document.getElementsByClassName("content");
+for(let i=0;i<s.length;i++) s[i].style.display="none";
+
+document.getElementById(id).style.display="block";
+
+if(id==="news") loadNews("general");
+if(id==="local") loadCategory("local");
+if(id==="district") loadCategory("district");
+if(id==="state") loadCategory("state");
+if(id==="national") loadCategory("national");
+if(id==="international") loadCategory("international");
+if(id==="fav") showFavs();
+if(id==="telugu") loadTeluguNews();
+if(id==="ipl") loadIPL();
+}
+
+/* GENERAL NEWS */
+function loadNews(cat){
+let url="https://feeds.bbci.co.uk/news/rss.xml";
+
+if(cat==="sports") url="https://feeds.bbci.co.uk/sport/rss.xml";
+if(cat==="tech") url="https://feeds.bbci.co.uk/news/technology/rss.xml";
+
+fetch(`https://api.rss2json.com/v1/api.json?rss_url=${url}`)
+.then(r=>r.json())
+.then(d=>{
+allNews=d.items;
+displayNews(allNews);
+});
+}
+
+/* DISPLAY NEWS */
+function displayNews(news){
+let out="";
+news.forEach(n=>{
+let img = n.thumbnail || n.enclosure?.link || "https://via.placeholder.com/400x250";
+
+out+=`
+<div class="news-item">
+<img src="${img}">
+<h3>${n.title}</h3>
+<button onclick="speak('${n.title}')">🔊</button>
+<button onclick="addFav('${n.title}','${n.link}')">⭐</button>
+<br><br>
+<a href="${n.link}" target="_blank">👉 Read Full News</a>
+</div>`;
+});
+newsBox.innerHTML=out;
+}
+
+/* CATEGORY NEWS */
+function loadCategory(type){
+let url="";
+
+if(type==="local")
+url="https://www.thehindu.com/news/cities/chennai/feeder/default.rss";
+
+if(type==="district")
+url="https://www.thehindu.com/news/states/tamil-nadu/feeder/default.rss";
+
+if(type==="state")
+url="https://www.thehindu.com/news/states/feeder/default.rss";
+
+if(type==="national")
+url="https://feeds.bbci.co.uk/news/world/asia/india/rss.xml";
+
+if(type==="international")
+url="https://feeds.bbci.co.uk/news/world/rss.xml";
+
+fetch(`https://api.rss2json.com/v1/api.json?rss_url=${url}`)
+.then(r=>r.json())
+.then(d=>{
+displayCategory(d.items,type);
+});
+}
+
+function displayCategory(news,type){
+let out="";
+news.forEach(n=>{
+let img = n.thumbnail || n.enclosure?.link || "https://via.placeholder.com/400x250";
+
+out+=`
+<div class="news-item">
+<img src="${img}">
+<h3>${n.title}</h3>
+<button onclick="speak('${n.title}')">🔊</button>
+<button onclick="addFav('${n.title}','${n.link}')">⭐</button>
+<br><br>
+<a href="${n.link}" target="_blank">👉 Read Full News</a>
+</div>`;
+});
+document.getElementById(type+"Box").innerHTML=out;
+}
+
+/* TELUGU NEWS */
+function loadTeluguNews(){
+let sources = [
+"https://tv9telugu.com/feed",
+"https://www.eenadu.net/rss.xml",
+"https://www.sakshi.com/rss/home",
+"https://www.andhrajyothy.com/rss",
+"https://telugu.news18.com/rss"
+];
+
+teluguBox.innerHTML="<h3>Loading Telugu News...</h3>";
+let all=[];
+
+sources.forEach(src=>{
+fetch(`https://api.rss2json.com/v1/api.json?rss_url=${src}`)
+.then(r=>r.json())
+.then(d=>{
+all=all.concat(d.items||[]);
+displayTelugu(all);
+});
+});
+}
+
+function displayTelugu(news){
+let out="";
+news.slice(0,30).forEach(n=>{
+let img = n.thumbnail || n.enclosure?.link || "https://via.placeholder.com/400x250";
+
+out+=`
+<div class="news-item">
+<img src="${img}">
+<h3>${n.title}</h3>
+<button onclick="speak('${n.title}')">🔊</button>
+<button onclick="addFav('${n.title}','${n.link}')">⭐</button>
+<br><br>
+<a href="${n.link}" target="_blank">👉 Read Full News</a>
+</div>`;
+});
+teluguBox.innerHTML=out;
+}
+
+/* IPL FIXED */
+function loadIPL(){
+
+let schedule = [
+"Apr 20: GT vs MI",
+"Apr 21: SRH vs DC",
+"Apr 22: LSG vs RR",
+"Apr 23: MI vs CSK",
+"Apr 24: RCB vs GT"
+];
+
+let out="<h3>🏏 IPL Upcoming Matches</h3>";
+
+schedule.forEach(m=>{
+out+=`<p>👉 ${m}</p>`;
+});
+
+iplBox.innerHTML=out;
+}
+
+/* FAVORITES */
+function addFav(title,link){
+favs.push({title,link});
+localStorage.setItem("favs",JSON.stringify(favs));
+alert("Added ⭐");
+}
+function showFavs(){
+let out="";
+favs.forEach(f=>{
+out+=`<p>${f.title} <a href="${f.link}" target="_blank">Read</a></p>`;
+});
+favBox.innerHTML=out;
+}
+
+/* SEARCH */
+function searchNews(){
+let q=search.value.toLowerCase().trim();
+if(q===""){displayNews(allNews);return;}
+
+let f=allNews.filter(n=>
+n.title.toLowerCase().includes(q) ||
+(n.description && n.description.toLowerCase().includes(q))
+);
+
+displayNews(f);
+}
+
+/* VOICE */
+function voice(){
+let rec=new (webkitSpeechRecognition||SpeechRecognition)();
+rec.onresult=e=>{
+search.value=e.results[0][0].transcript;
+searchNews();
+};
+rec.start();
+}
+
+function speak(t){
+speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+}
+
+/* WEATHER */
+function getWeather(){
+let city=document.getElementById("city").value||"Chennai";
+fetch(`https://wttr.in/${city}?format=j1`)
+.then(r=>r.json())
+.then(d=>{
+let t=d.current_condition[0].temp_C;
+weatherBox.innerHTML=`<h3>${city}</h3><p>${t}°C</p>`;
+});
+}
+
+/* DARK */
+function toggleDark(){document.body.classList.toggle("dark");}
+
+/* TIME */
+setInterval(()=>{datetime.innerHTML=new Date().toLocaleString();},1000);
+
+/* BACK */
+function goBack(){
+let s=document.getElementsByClassName("content");
+for(let i=0;i<s.length;i++) s[i].style.display="none";
+}
+
+</script>
+</head>
+
+<body>
+
+<div id="loginPage" class="login">
+<div class="box">
+<h2>Login</h2>
+<input id="user" placeholder="Username"><br><br>
+<input id="email" placeholder="Email"><br><br>
+<input id="pass" type="password" placeholder="Password"><br><br>
+<button onclick="register()">Register</button>
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<div id="main" style="display:none">
+
+<header>
+<div class="profile-btn" onclick="logout()">🚪</div>
+<div class="mic" onclick="voice()">🎤</div>
+
+<h1>Citizen Bot</h1>
+<br><button onclick="toggleDark()">🌙 Dark Mode</button>
+
+<div class="search-box">
+<input id="search" onkeyup="searchNews()" placeholder="🔍 Search news (IPL, politics, Chennai...)">
+</div>
+
+<div id="datetime"></div>
+</header>
+
+<div class="menu">
+<div onclick="showContent('local')">Local 🏙</div>
+<div onclick="showContent('district')">District 🏘</div>
+<div onclick="showContent('state')">State 🏛</div>
+<div onclick="showContent('national')">National 🇮🇳</div>
+<div onclick="showContent('international')">International 🌍</div>
+<div onclick="showContent('news')">News 📰</div>
+<div onclick="showContent('telugu')">Telugu 🪔</div>
+<div onclick="showContent('ipl')">IPL 🏏</div>
+<div onclick="showContent('weather')">Weather 🌦</div>
+<div onclick="showContent('fav')">Favorites ⭐</div>
+</div>
+
+<div id="local" class="content"><button onclick="goBack()">⬅ Back</button><h2>Local</h2><div id="localBox"></div></div>
+<div id="district" class="content"><button onclick="goBack()">⬅ Back</button><h2>District</h2><div id="districtBox"></div></div>
+<div id="state" class="content"><button onclick="goBack()">⬅ Back</button><h2>State</h2><div id="stateBox"></div></div>
+<div id="national" class="content"><button onclick="goBack()">⬅ Back</button><h2>National</h2><div id="nationalBox"></div></div>
+<div id="international" class="content"><button onclick="goBack()">⬅ Back</button><h2>International</h2><div id="internationalBox"></div></div>
+
+<div id="news" class="content">
+<button onclick="goBack()">⬅ Back</button>
+<h2>News</h2>
+<button onclick="loadNews('general')">General</button>
+<button onclick="loadNews('sports')">Sports</button>
+<button onclick="loadNews('tech')">Tech</button>
+<div id="newsBox"></div>
+</div>
+
+<div id="telugu" class="content">
+<button onclick="goBack()">⬅ Back</button>
+<h2>Telugu News</h2>
+<div id="teluguBox"></div>
+</div>
+
+<div id="ipl" class="content">
+<button onclick="goBack()">⬅ Back</button>
+<h2>IPL Updates 🏏</h2>
+<div id="iplBox"></div>
+</div>
+
+<div id="fav" class="content">
+<button onclick="goBack()">⬅ Back</button>
+<h2>Favorites</h2>
+<div id="favBox"></div>
+</div>
+
+<div id="weather" class="content">
+<button onclick="goBack()">⬅ Back</button>
+<h2>Weather</h2>
+<input id="city" placeholder="Enter city">
+<button onclick="getWeather()">Get</button>
+<div id="weatherBox"></div>
+</div>
+
+</div>
+
+</body>
+</html>
